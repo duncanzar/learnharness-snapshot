@@ -3,7 +3,7 @@
   "id": "snapshot",
   "name": "Snapshot",
   "icon": "camera",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "minAppVersion": "0.9.3",
   "description": "Copy a picture of the visible LearnHarness window to the clipboard in one click.",
   "main": "main.js",

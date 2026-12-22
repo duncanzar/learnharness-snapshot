@@ -8,6 +8,18 @@ const SIDE = 12, HEADER = 34, FOOTER = 44;
 /** The corner of the window in LearnHarness's README. */
 const CORNER = 16;
 const WINDOW_CORNER = 8;
+/** The README window's shadow, measured from its picture, and the clear space it fades out in. */
+const SHADOW = { blur: 25, down: 9, color: "rgb(0 0 0 / 0.44)", side: 34, above: 26, below: 41 };
+
+function withShadow(card: HTMLCanvasElement, at: (value: number) => number): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = card.width + 2 * at(SHADOW.side); canvas.height = card.height + at(SHADOW.above) + at(SHADOW.below);
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("The browser could not create the image.");
+  context.shadowColor = SHADOW.color; context.shadowBlur = at(SHADOW.blur); context.shadowOffsetY = at(SHADOW.down);
+  context.drawImage(card, at(SHADOW.side), at(SHADOW.above));
+  return canvas;
+}
 
 /** LearnHarness's mark: a gray ring joining an open circle and a solid one. */
 function drawMark(context: CanvasRenderingContext2D, left: number, top: number, size: number, ink: string, background: readonly string[]): void {
@@ -19,7 +31,7 @@ function drawMark(context: CanvasRenderingContext2D, left: number, top: number, 
   context.fillStyle = ink; circle(0.234, 0.766, 0.234); context.fill();
 }
 
-/** Sets the window in a card with rounded corners, a dated line above it and the logo below. */
+/** Sets the window in a card with rounded corners, a dated line above it, the logo below and a soft shadow. */
 export async function frameWindow(image: HTMLImageElement, width: number, height: number, ratio: number, background: readonly string[], details: Details): Promise<HTMLCanvasElement> {
   const theme = getComputedStyle(document.documentElement);
   const read = (name: string, fallback: string): string => theme.getPropertyValue(name).trim() || fallback;
@@ -59,5 +71,5 @@ export async function frameWindow(image: HTMLImageElement, width: number, height
   context.fillText("LearnHarness", at(SIDE + 2 + 20 + 8), footer + at(FOOTER / 2 + 1));
   drawMark(context, textLeft, footer + at((FOOTER - 20) / 2), at(20), ink, background);
   outline(0, 0, canvas.width, canvas.height, at(CORNER));
-  return canvas;
+  return withShadow(canvas, at);
 }

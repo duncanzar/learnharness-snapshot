@@ -3,7 +3,7 @@
 A [LearnHarness](https://github.com/amosblomqvist/learnharness) plugin that copies a picture of the visible window to the clipboard in one click.
 
 - Click the camera in a session's top bar, or press ⌘⇧S / Ctrl+Shift+S on any page.
-- The picture is framed: the session title, date and time above, the LearnHarness logo below, and rounded corners.
+- The picture is framed: the session title, date and time above, the LearnHarness logo below, rounded corners and a soft shadow.
 - Titles work in any language, including right-to-left ones. Very long titles are shortened.
 - A tiny tick plays as it is taken.
 - **Download** in the message saves the same picture as a PNG.

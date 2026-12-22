@@ -48,9 +48,9 @@ const analyze = (page, truth, snapshot, scale, marks, demo, bars) => page.evalua
   const read = async source => { const image = new Image(); image.src = source; await image.decode(); const canvas = document.createElement("canvas");
     canvas.width = image.naturalWidth; canvas.height = image.naturalHeight; const context = canvas.getContext("2d"); context.drawImage(image, 0, 0); return context.getImageData(0, 0, canvas.width, canvas.height); };
   const a = await read(truth), whole = await read(snapshot);
-  // The window sits inside a frame: 12 px at the sides, 34 above, 44 below.
+  // The window sits in a card (12 px at the sides, 34 above, 44 below), and the card in its shadow (34, 26 and 41).
   const cut = document.createElement("canvas"); cut.width = whole.width; cut.height = whole.height; cut.getContext("2d").putImageData(whole, 0, 0);
-  const b = cut.getContext("2d").getImageData(12 * scale, 34 * scale, whole.width - 24 * scale, whole.height - 78 * scale);
+  const b = cut.getContext("2d").getImageData(46 * scale, 60 * scale, whole.width - 92 * scale, whole.height - 145 * scale);
   const centers = data => Object.fromEntries(Object.entries(marks).map(([name, [r, g, blue]]) => { let x = 0, y = 0, count = 0;
     for (let i = 0; i < data.data.length; i += 4) if (Math.abs(data.data[i] - r) + Math.abs(data.data[i + 1] - g) + Math.abs(data.data[i + 2] - blue) < 6) { x += (i / 4) % data.width; y += Math.floor(i / 4 / data.width); count++; }
     return [name, count > 20 ? [x / count / scale, y / count / scale, count] : null]; }));
@@ -63,10 +63,11 @@ const analyze = (page, truth, snapshot, scale, marks, demo, bars) => page.evalua
     if (inside(i, demo)) { if (Math.abs(b.data[i] - b.data[corner]) > 60) titled++; } else if (delta > LIMIT && !onFrame(i) && !bars.some(bar => inside(i, bar))) different++;
     diff.data[i] = delta > LIMIT ? 255 : a.data[i] / 4; diff.data[i + 1] = a.data[i + 1] / 4; diff.data[i + 2] = a.data[i + 2] / 4; diff.data[i + 3] = 255;
   }
-  const at = (x, y) => [...whole.data.slice((y * whole.width + x) * 4, (y * whole.width + x) * 4 + 4)], right = whole.width - 1, bottom = whole.height - 1;
-  const inset = row => { let n = 0; while (at(n, row)[3] < 128) n++; return n / scale; };
+  const at = (x, y) => [...whole.data.slice((y * whole.width + x) * 4, (y * whole.width + x) * 4 + 4)], right = whole.width - 1, bottom = whole.height - 1, cardLeft = 34 * scale, cardTop = 26 * scale, cardRight = whole.width - 34 * scale - 1, cardBottom = whole.height - 41 * scale - 1;
+  const inset = row => { let n = 0; while (at(cardLeft + n, cardTop + row)[3] < 128) n++; return n / scale; };
   const frame = { corners: [at(0, 0), at(right, 0), at(0, bottom), at(right, bottom)].map(pixel => pixel[3]), insets: [2, 4, 8, 12].map(y => inset(Math.round(y * scale))),
-    edges: [at(0, whole.height >> 1), at(right, whole.height >> 1), at(whole.width >> 1, 0), at(whole.width >> 1, bottom), at(12 * scale, whole.height >> 1), at(whole.width >> 1, 34 * scale)].map(pixel => pixel.join()) };
+    shadow: [at(cardLeft - 8 * scale, whole.height >> 1), at(whole.width >> 1, cardTop - 4 * scale), at(whole.width >> 1, cardBottom + 8 * scale), at(0, whole.height >> 1), at(whole.width >> 1, bottom)].map(pixel => pixel[3]),
+    edges: [at(cardLeft, whole.height >> 1), at(cardRight, whole.height >> 1), at(whole.width >> 1, cardTop), at(whole.width >> 1, cardBottom), at(46 * scale, whole.height >> 1), at(whole.width >> 1, 60 * scale)].map(pixel => pixel.join()) };
   const canvas = document.createElement("canvas"); canvas.width = a.width; canvas.height = a.height; canvas.getContext("2d").putImageData(diff, 0, 0);
   let tooltip = 0; for (let i = 0; i < b.data.length; i += 4) if (b.data[i] < 6 && b.data[i + 1] > 250 && b.data[i + 2] < 6) tooltip++;
   return { size: [whole.width, whole.height], truthSize: [a.width, a.height], truth: centers(a), snapshot: centers(b), different: different / (a.width * a.height), diff: canvas.toDataURL(), tooltip, titled, frame };
@@ -121,7 +122,7 @@ try {
     const result = await analyze(lab, truth, copied.url, ratio, MARKS, demo, bars); await lab.close();
     const save = (name, url) => fs.writeFileSync(path.join(output, `${label.replace(/\W+/g, "-")}-${name}.png`), Buffer.from(url.split(",")[1], "base64"));
     save("chrome", truth); save("snapshot", copied.url); save("diff", result.diff);
-    check("clipboard has a PNG of the exact size", copied.types.includes("image/png") && result.size.join() === [1464 * ratio, 978 * ratio].join(), result.size.join(" x "));
+    check("clipboard has a PNG of the exact size", copied.types.includes("image/png") && result.size.join() === [1532 * ratio, 1045 * ratio].join(), result.size.join(" x "));
     let worst = 0; const missing = [];
     for (const name of Object.keys(MARKS)) { const a = result.truth[name], b = result.snapshot[name]; if (!a || !b) { missing.push(`${name}${a ? "" : " (not in Chrome's either)"}`); continue; }
       const offset = Math.hypot(a[0] - b[0], a[1] - b[1]); worst = Math.max(worst, offset); if (offset > 0.5) console.log(`   ${name}: moved ${(b[0] - a[0]).toFixed(2)}, ${(b[1] - a[1]).toFixed(2)}`); }
@@ -130,6 +131,9 @@ try {
     // The README window's corner in CSS pixels at the same four heights, measured from a 2x image. Allow half a pixel plus one output pixel.
     const readme = [8.5, 5.5, 2.5, 1], offBy = Math.max(...result.frame.insets.map((value, index) => Math.abs(value - readme[index])));
     check("corners are transparent and shaped like the README's", result.frame.corners.every(alpha => alpha < 8) && offBy <= 0.5 + 1 / ratio, `at most ${offBy.toFixed(1)} px apart`);
+    // The same five points in the README's picture: left, above, below, and the outer edges.
+    const soft = [31, 19, 59, 0, 0], shadowOff = Math.max(...result.frame.shadow.map((value, index) => Math.abs(value - soft[index])));
+    check("soft shadow like the README's", shadowOff <= 8, `strength ${result.frame.shadow.join(", ")} next to ${soft.join(", ")}, out of 255`);
     check("thin outline in the theme's border color", result.frame.edges.every(edge => edge === border), border);
     const written = await page.evaluate(() => [...window.written]);
     check("caption and logo text", written.length === 2 && /^\u2068Integrals\u2069 · created with LearnHarness, [A-Z][a-z]{2} \d\d, \d{4} \d\d:\d\d UTC[+-]\d/.test(written[0]) && /^LearnHarness \[.*lh-cmu/.test(written[1]), written.join(" | "));
@@ -152,12 +156,12 @@ try {
       host.actions.get("take").run({ surface: "session", view: { title } });
       while (!document.querySelector(".lh-snapshot-message")) await new Promise(resolve => setTimeout(resolve, 20));
       const [item] = await navigator.clipboard.read(), image = await createImageBitmap(await item.getType("image/png")), canvas = document.createElement("canvas");
-      canvas.width = image.width; canvas.height = 68; const context = canvas.getContext("2d"); context.drawImage(image, 0, 0);
+      canvas.width = image.width - 136; canvas.height = 68; const context = canvas.getContext("2d"); context.drawImage(image, -68, -52);
       const line = [...written].find(text => text.includes("reated with LearnHarness, ")), font = line.slice(line.lastIndexOf(" [") + 2, -1), text = line.slice(0, line.lastIndexOf(" ["));
       context.font = font; const drawn = context.measureText(text).width;
       // The page lays the same text out itself; a wrong or missing font would give another width.
       const span = document.createElement("span"); span.style.cssText = `position:fixed;left:0;top:0;white-space:pre;font:${font}`; span.textContent = text; document.body.append(span); const expected = span.getBoundingClientRect().width; span.remove();
-      return { message: document.querySelector(".lh-snapshot-message").firstChild.textContent, text, drawn, expected, room: image.width - 56, fonts: document.fonts.check(font, title), strip: canvas.toDataURL() };
+      return { message: document.querySelector(".lh-snapshot-message").firstChild.textContent, text, drawn, expected, room: image.width - 136 - 56, fonts: document.fonts.check(font, title), strip: canvas.toDataURL() };
     }, title);
     strips.push(result.strip);
     check(name, result.message === "Copied" && result.fonts && result.drawn <= result.room && Math.abs(result.drawn - result.expected) < 2 && /, [A-Z][a-z]{2} \d\d, \d{4} \d\d:\d\d UTC[+-]\d/.test(result.text) && (name === "Very long" ? result.text.includes("…") : result.text.includes(title)), `${Math.round(result.drawn)} px wide, page says ${Math.round(result.expected)}`);
