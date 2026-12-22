@@ -2,6 +2,7 @@ import type { PluginFrontendContext } from "learnharness-plugin-api";
 import { capture } from "./capture.ts";
 import { clearResources } from "./css.ts";
 import { fileName } from "./labels.ts";
+import { mountSettings } from "./settings-page.ts";
 import { playTick } from "./sound.ts";
 
 const NAME = "Snapshot";
@@ -10,6 +11,7 @@ const MESSAGE_MS = 4000;
 export function activate(ctx: PluginFrontendContext): void {
   let dismiss: (() => void) | undefined;
   let busy = false;
+  const currentSettings = mountSettings(ctx);
 
   function show(text: string, picture?: { image: Blob; taken: Date }): void {
     dismiss?.();
@@ -32,12 +34,12 @@ export function activate(ctx: PluginFrontendContext): void {
 
   async function take(title: string): Promise<void> {
     busy = true;
-    const taken = new Date();
-    playTick();
+    const taken = new Date(), settings = currentSettings();
+    if (settings.sound) playTick();
     try {
       // Both start inside the click: the page is copied as it looks now, and
       // the browser accepts the clipboard write before the image is ready.
-      const image = capture(NAME, { title, taken }, ctx.signal);
+      const image = capture(NAME, { title, taken, settings }, ctx.signal);
       const copied = copy(image);
       let blob: Blob;
       try { blob = await image; }

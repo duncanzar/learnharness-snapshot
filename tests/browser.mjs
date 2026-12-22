@@ -172,7 +172,7 @@ try {
   const spoken = `data:image/png;base64,${await world.screenshot({ encoding: "base64" })}`;
   const copy = await world.evaluate(async () => {
     const { activate } = await import("/dist/main.js"); let action;
-    activate({ signal: new AbortController().signal, cleanup() {}, placeAction() {}, registerAction(value) { action = value; }, ui: { mountButton() {} } });
+    activate({ signal: new AbortController().signal, cleanup() {}, call: async () => ({}), onNotification: () => () => {}, onResync: () => () => {}, registerSettings: () => ({ update() {} }), placeAction() {}, registerAction(value) { action = value; }, ui: { mountButton() {} } });
     action.run({ surface: "app" }); while (!document.querySelector(".lh-snapshot-message")) await new Promise(resolve => setTimeout(resolve, 20));
     const [item] = await navigator.clipboard.read(), blob = await item.getType("image/png"); return new Promise(resolve => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob); });
   });
@@ -181,6 +181,43 @@ try {
   for (const [name, url] of [["chrome", spoken], ["snapshot", copy], ["diff", page2.diff]]) fs.writeFileSync(path.join(output, `languages-${name}.png`), Buffer.from(url.split(",")[1], "base64"));
   check("a page of all these languages matches Chrome", page2.different < 0.001, `${(page2.different * 100).toFixed(3)}% of pixels clearly differ`);
   await world.close();
+
+  console.log("\n== settings");
+  const chooser = await open(plain, 2);
+  check("the page lists six settings with today's look as the default", await chooser.evaluate(() => host.rows.map(row => `${row.key}=${row.value}`).join()) === "title=true,date=time,clock=24,logo=true,shadow=true,sound=true");
+  // Window 1440 x 900. Extra width and height that each choice should leave around it.
+  const shadow = [68, 67];
+  for (const [name, change, extra, says] of [
+    ["everything on", {}, [24 + 68, 78 + 67], /^\u2068Integrals\u2069 · created with LearnHarness, .* \d\d:\d\d UTC/],
+    ["12-hour clock", { clock: "12" }, [24 + 68, 78 + 67], / \d{1,2}:\d\d [AP]M UTC/],
+    ["date only", { date: "date" }, [24 + 68, 78 + 67], /, \d{4}$/],
+    ["no date", { date: "off" }, [24 + 68, 78 + 67], /^\u2068Integrals\u2069 · created with LearnHarness$/],
+    ["no title", { title: false }, [24 + 68, 78 + 67], /^Created with LearnHarness, /],
+    ["no title or date", { title: false, date: "off" }, [24 + 68, 12 + 44 + 67], null],
+    ["no logo", { logo: false }, [24 + 68, 34 + 12 + 67], /^\u2068Integrals/],
+    ["no shadow", { shadow: false }, [24, 78], /^\u2068Integrals/],
+    ["only the window", { title: false, date: "off", logo: false }, shadow, null],
+    ["only the window, no shadow", { title: false, date: "off", logo: false, shadow: false }, [0, 0], null],
+  ]) {
+    const result = await chooser.evaluate(async change => {
+      const wanted = { title: true, date: "time", clock: "24", logo: true, shadow: true, sound: true, ...change };
+      for (const key in wanted) { const row = host.rows.find(row => row.key === key); if (row.value !== wanted[key]) await row.onChange(wanted[key]); }
+      written.clear(); document.querySelector(".lh-snapshot-message")?.remove(); host.button.click();
+      while (!document.querySelector(".lh-snapshot-message")) await new Promise(resolve => setTimeout(resolve, 20));
+      const [item] = await navigator.clipboard.read(), blob = await item.getType("image/png"), image = await createImageBitmap(blob), canvas = document.createElement("canvas");
+      canvas.width = image.width; canvas.height = image.height; const context = canvas.getContext("2d"); context.drawImage(image, 0, 0);
+      const texts = [...written].map(text => text.slice(0, text.lastIndexOf(" [")));
+      return { size: [image.width / 2 - 1440, image.height / 2 - 900], line: texts.find(text => /reated with/.test(text)) ?? null, logo: texts.includes("LearnHarness"), corner: context.getImageData(0, 0, 1, 1).data[3], clockOff: host.rows.find(row => row.key === "clock").disabled, url: canvas.toDataURL() };
+    }, change);
+    fs.writeFileSync(path.join(output, `settings-${name.replace(/\W+/g, "-")}.png`), Buffer.from(result.url.split(",")[1], "base64"));
+    check(name, result.size.join() === extra.join() && (says ? says.test(result.line ?? "") : result.line === null) && result.logo === (change.logo ?? true) && result.corner < 8 && result.clockOff === (change.date !== undefined && change.date !== "time"),
+      `adds ${result.size.join(" x ")} px${result.line ? `, says "${result.line.replace(/[\u2068\u2069]/g, "")}"` : ""}`);
+  }
+  await chooser.close();
+  const quiet = await open(plain, 2, () => { window.sounds = 0; window.AudioContext = class { constructor() { sounds++; throw new Error("test"); } }; });
+  await quiet.evaluate(() => host.rows.find(row => row.key === "sound").onChange(false)); await quiet.click('[aria-label="Snapshot"]');
+  check("sound off is silent", await messageText(quiet) === "Copied" && await quiet.evaluate(() => sounds) === 0);
+  await quiet.close();
 
   console.log("\n== shortcut, messages and cleanup");
   let page = await open(plain, 2);

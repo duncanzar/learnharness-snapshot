@@ -1,7 +1,8 @@
 import { caption } from "./labels.ts";
+import type { Settings } from "./settings.ts";
 
-/** What the frame says about the picture inside it. */
-export interface Details { title: string; taken: Date }
+/** What the frame says about the picture inside it, and which parts it has. */
+export interface Details { title: string; taken: Date; settings: Settings }
 
 /** Space around the window, in CSS pixels. */
 const SIDE = 12, HEADER = 34, FOOTER = 44;
@@ -31,7 +32,8 @@ function drawMark(context: CanvasRenderingContext2D, left: number, top: number, 
   context.fillStyle = ink; circle(0.234, 0.766, 0.234); context.fill();
 }
 
-/** Sets the window in a card with rounded corners, a dated line above it, the logo below and a soft shadow. */
+/** Sets the window in a card with rounded corners, a dated line above it, the logo below and a soft shadow.
+ * A part that is turned off leaves no gap; without the line and the logo there is no card, only the window. */
 export async function frameWindow(image: HTMLImageElement, width: number, height: number, ratio: number, background: readonly string[], details: Details): Promise<HTMLCanvasElement> {
   const theme = getComputedStyle(document.documentElement);
   const read = (name: string, fallback: string): string => theme.getPropertyValue(name).trim() || fallback;
@@ -42,10 +44,16 @@ export async function frameWindow(image: HTMLImageElement, width: number, height
   // A canvas does not wait for fonts. Each alphabet has its own font file, so name the text that needs one.
   await Promise.allSettled([document.fonts.load(lineFont, `${details.title}… created with LearnHarness`), document.fonts.load(nameFont, "LearnHarness")]);
 
-  const canvas = document.createElement("canvas");
-  canvas.width = at(width) + 2 * at(SIDE); canvas.height = at(height) + at(HEADER) + at(FOOTER);
-  const context = canvas.getContext("2d");
+  const canvas = document.createElement("canvas"), context = canvas.getContext("2d");
   if (!context) throw new Error("The browser could not create the image.");
+  const { settings } = details, innerWidth = at(width), innerHeight = at(height), textLeft = at(SIDE + 2);
+  context.font = lineFont;
+  const words = caption(details.title, details.taken, settings, text => context.measureText(text).width <= innerWidth + 2 * at(SIDE) - 2 * textLeft);
+  const card = words !== "" || settings.logo;
+  const left = card ? at(SIDE) : 0, top = words ? at(HEADER) : left, footer = top + innerHeight;
+  const corner = at(card ? WINDOW_CORNER : CORNER);
+  // Resizing a canvas also resets its font.
+  canvas.width = innerWidth + 2 * left; canvas.height = footer + (settings.logo ? at(FOOTER) : left);
   const line = Math.max(1, at(1));
   const outline = (x: number, y: number, w: number, h: number, radius: number) => {
     context.beginPath(); context.roundRect(x + line / 2, y + line / 2, w - line, h - line, radius - line / 2);
@@ -55,21 +63,19 @@ export async function frameWindow(image: HTMLImageElement, width: number, height
   context.beginPath(); context.roundRect(0, 0, canvas.width, canvas.height, at(CORNER)); context.clip();
   for (const color of background) { context.fillStyle = color; context.fillRect(0, 0, canvas.width, canvas.height); }
 
-  const left = at(SIDE), top = at(HEADER), innerWidth = at(width), innerHeight = at(height);
   context.save();
-  context.beginPath(); context.roundRect(left, top, innerWidth, innerHeight, at(WINDOW_CORNER)); context.clip();
+  context.beginPath(); context.roundRect(left, top, innerWidth, innerHeight, corner); context.clip();
   context.drawImage(image, left, top, innerWidth, innerHeight);
   context.restore();
-  outline(left, top, innerWidth, innerHeight, at(WINDOW_CORNER));
+  outline(left, top, innerWidth, innerHeight, corner);
 
-  const textLeft = at(SIDE + 2);
   context.textBaseline = "middle"; context.fillStyle = ink;
-  context.font = lineFont;
-  context.fillText(caption(details.title, details.taken, text => context.measureText(text).width <= canvas.width - 2 * textLeft), textLeft, at(HEADER / 2 + 1));
-  const footer = top + innerHeight;
-  context.font = nameFont;
-  context.fillText("LearnHarness", at(SIDE + 2 + 20 + 8), footer + at(FOOTER / 2 + 1));
-  drawMark(context, textLeft, footer + at((FOOTER - 20) / 2), at(20), ink, background);
-  outline(0, 0, canvas.width, canvas.height, at(CORNER));
-  return withShadow(canvas, at);
+  if (words) { context.font = lineFont; context.fillText(words, textLeft, at(HEADER / 2 + 1)); }
+  if (settings.logo) {
+    context.font = nameFont;
+    context.fillText("LearnHarness", at(SIDE + 2 + 20 + 8), footer + at(FOOTER / 2 + 1));
+    drawMark(context, textLeft, footer + at((FOOTER - 20) / 2), at(20), ink, background);
+  }
+  if (card) outline(0, 0, canvas.width, canvas.height, at(CORNER));
+  return settings.shadow ? withShadow(canvas, at) : canvas;
 }

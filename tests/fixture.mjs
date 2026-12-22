@@ -86,7 +86,7 @@ ${css.map(href => `<link rel="stylesheet" href="${href}">`).join("")}<link rel="
   const button = document.createElement("button");
   const render = () => { button.disabled = busy.has("take"); if (button.disabled) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy"); };
   const publish = () => queueMicrotask(render);
-  window.host = { placements: [], actions, busy, button, errors: [], timers: 0 };
+  window.host = { settings: { revision: 0 }, rows: [], placements: [], actions, busy, button, errors: [], timers: 0 };
   function run(id, context) {
     const action = actions.get(id); if (!action || busy.has(id)) return;
     busy.add(id);
@@ -96,6 +96,10 @@ ${css.map(href => `<link rel="stylesheet" href="${href}">`).join("")}<link rel="
     signal: life.signal, manifest: { id: "snapshot" }, cleanup: dispose => cleanups.push(dispose),
     registerAction: action => { actions.set(action.id, action); return () => actions.delete(action.id); },
     placeAction: placement => { host.placements.push(placement); return () => {}; },
+    // Stands in for the backend, which has its own tests.
+    call: async (name, change) => { if (name === "change-setting") host.settings = { ...host.settings, [change.key]: change.value, revision: host.settings.revision + 1 }; return host.settings; },
+    onNotification: () => () => {}, onResync: () => () => {},
+    registerSettings: ({ rows }) => { host.rows = rows; return { update: next => { host.rows = next.rows; }, dispose() {} }; },
     ui: { mountButton(container, props, { signal }) {
       const element = document.createElement("button"); element.textContent = props.label; element.onclick = props.onClick;
       element.style.cssText = "border:1px solid var(--border);border-radius:6px;padding:3px 10px"; container.append(element);

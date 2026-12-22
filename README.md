@@ -12,6 +12,21 @@ A [LearnHarness](https://github.com/amosblomqvist/learnharness) plugin that copi
 
 Needs LearnHarness 0.9.3 or later. Tested in Chrome; Safari and Firefox are untested.
 
+## Settings
+
+Open **Settings → Snapshot**. They are saved with your LearnHarness data, so they are the same on every device.
+
+| Setting | Choices | Default |
+| --- | --- | --- |
+| Session title | On, Off | On |
+| Date | Date and time, Date only, Off | Date and time |
+| Clock | 24-hour, 12-hour | 24-hour |
+| LearnHarness logo | On, Off | On |
+| Shadow | On, Off | On |
+| Sound | On, Off | On |
+
+Parts you turn off leave no gap. With the title, date and logo off, you get just the window with rounded corners.
+
 ## Screenshots
 
 Taken with the plugin in LearnHarness 0.9.3, using made-up lessons.
