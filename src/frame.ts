@@ -1,0 +1,63 @@
+import { caption } from "./labels.ts";
+
+/** What the frame says about the picture inside it. */
+export interface Details { title: string; taken: Date }
+
+/** Space around the window, in CSS pixels. */
+const SIDE = 12, HEADER = 34, FOOTER = 44;
+/** The corner of the window in LearnHarness's README. */
+const CORNER = 16;
+const WINDOW_CORNER = 8;
+
+/** LearnHarness's mark: a gray ring joining an open circle and a solid one. */
+function drawMark(context: CanvasRenderingContext2D, left: number, top: number, size: number, ink: string, background: readonly string[]): void {
+  const circle = (x: number, y: number, radius: number) => { context.beginPath(); context.arc(left + x * size, top + y * size, radius * size, 0, Math.PI * 2); };
+  context.lineWidth = 0.06 * size;
+  context.strokeStyle = "rgb(148,148,148)"; circle(0.5, 0.5, 0.383); context.stroke();
+  for (const color of background) { context.fillStyle = color; circle(0.766, 0.234, 0.234); context.fill(); }
+  context.strokeStyle = ink; circle(0.766, 0.234, 0.204); context.stroke();
+  context.fillStyle = ink; circle(0.234, 0.766, 0.234); context.fill();
+}
+
+/** Sets the window in a card with rounded corners, a dated line above it and the logo below. */
+export async function frameWindow(image: HTMLImageElement, width: number, height: number, ratio: number, background: readonly string[], details: Details): Promise<HTMLCanvasElement> {
+  const theme = getComputedStyle(document.documentElement);
+  const read = (name: string, fallback: string): string => theme.getPropertyValue(name).trim() || fallback;
+  const ink = read("--foreground", "#808080"), border = read("--border", "#808080");
+  // Whole output pixels keep the window as sharp as it is on screen.
+  const at = (value: number): number => Math.round(value * ratio);
+  const lineFont = `${at(13)}px ${read("--font-prose", "sans-serif")}`, nameFont = `700 ${at(18)}px ${read("--font-title", "serif")}`;
+  // A canvas does not wait for fonts. Without them the text uses a fallback.
+  await Promise.allSettled([document.fonts.load(lineFont), document.fonts.load(nameFont)]);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = at(width) + 2 * at(SIDE); canvas.height = at(height) + at(HEADER) + at(FOOTER);
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("The browser could not create the image.");
+  const line = Math.max(1, at(1));
+  const outline = (x: number, y: number, w: number, h: number, radius: number) => {
+    context.beginPath(); context.roundRect(x + line / 2, y + line / 2, w - line, h - line, radius - line / 2);
+    context.lineWidth = line; context.strokeStyle = border; context.stroke();
+  };
+
+  context.beginPath(); context.roundRect(0, 0, canvas.width, canvas.height, at(CORNER)); context.clip();
+  for (const color of background) { context.fillStyle = color; context.fillRect(0, 0, canvas.width, canvas.height); }
+
+  const left = at(SIDE), top = at(HEADER), innerWidth = at(width), innerHeight = at(height);
+  context.save();
+  context.beginPath(); context.roundRect(left, top, innerWidth, innerHeight, at(WINDOW_CORNER)); context.clip();
+  context.drawImage(image, left, top, innerWidth, innerHeight);
+  context.restore();
+  outline(left, top, innerWidth, innerHeight, at(WINDOW_CORNER));
+
+  const textLeft = at(SIDE + 2);
+  context.textBaseline = "middle"; context.fillStyle = ink;
+  context.font = lineFont;
+  context.fillText(caption(details.title, details.taken, text => context.measureText(text).width <= canvas.width - 2 * textLeft), textLeft, at(HEADER / 2 + 1));
+  const footer = top + innerHeight;
+  context.font = nameFont;
+  context.fillText("LearnHarness", at(SIDE + 2 + 20 + 8), footer + at(FOOTER / 2 + 1));
+  drawMark(context, textLeft, footer + at((FOOTER - 20) / 2), at(20), ink, background);
+  outline(0, 0, canvas.width, canvas.height, at(CORNER));
+  return canvas;
+}
