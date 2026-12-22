@@ -2,7 +2,7 @@
 
 A [LearnHarness](https://github.com/amosblomqvist/learnharness) plugin that copies a picture of the visible window to the clipboard in one click.
 
-- Click the camera in a session's top bar, or press ⌘⇧S / Ctrl+Shift+S on any page.
+- Click the camera in a session's top bar, or press ⌘⇧S / Ctrl+Shift+S on any page. While the plan or a dialog covers the page, LearnHarness blocks the shortcut.
 - The picture is framed: the session title, date and time above, the LearnHarness logo below, rounded corners and a soft shadow.
 - Titles work in any language, including right-to-left ones. Very long titles are shortened.
 - A tiny tick plays as it is taken.
@@ -11,6 +11,15 @@ A [LearnHarness](https://github.com/amosblomqvist/learnharness) plugin that copi
 - Nothing is uploaded. The picture goes to your clipboard, or to a file if you download it.
 
 Needs LearnHarness 0.9.3 or later. Tested in Chrome; Safari and Firefox are untested.
+
+## Install
+
+1. Download the ZIP from the [latest release](https://github.com/duncanzar/learnharness-snapshot/releases/latest).
+2. In LearnHarness, open **Settings → Community plugins** and use the folder button next to **Installed plugins** to open the plugins folder. If you run LearnHarness in a browser, it is `plugins/` in your LearnHarness data folder.
+3. Unzip the file there. You should get `plugins/snapshot/dist/`.
+4. Refresh the list and enable **Snapshot**.
+
+To update, replace the `dist/` folder and restart LearnHarness. Your settings are kept.
 
 ## Settings
 
@@ -37,7 +46,7 @@ Taken with the plugin in LearnHarness 0.9.3, using made-up lessons.
 
 ![A snapshot with the lesson plan open](docs/snapshot-plan.png)
 
-## Build
+## Build from source
 
 In LearnHarness, open **Settings → Community plugins → Download authoring skill**. Copy its `types/` folder into this project as `.sdk/`, then:
 
@@ -46,9 +55,7 @@ npm ci
 npm run typecheck && npm test && npm run build
 ```
 
-## Install
-
-Copy the built `dist/` folder to `plugins/snapshot/dist/` in your LearnHarness data folder. Refresh **Settings → Community plugins** and enable Snapshot. After an update, restart LearnHarness.
+Copy the built `dist/` folder to `plugins/snapshot/dist/`.
 
 ## Browser test
 
