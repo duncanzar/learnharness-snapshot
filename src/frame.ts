@@ -27,8 +27,8 @@ export async function frameWindow(image: HTMLImageElement, width: number, height
   // Whole output pixels keep the window as sharp as it is on screen.
   const at = (value: number): number => Math.round(value * ratio);
   const lineFont = `${at(13)}px ${read("--font-prose", "sans-serif")}`, nameFont = `700 ${at(18)}px ${read("--font-title", "serif")}`;
-  // A canvas does not wait for fonts. Without them the text uses a fallback.
-  await Promise.allSettled([document.fonts.load(lineFont), document.fonts.load(nameFont)]);
+  // A canvas does not wait for fonts. Each alphabet has its own font file, so name the text that needs one.
+  await Promise.allSettled([document.fonts.load(lineFont, `${details.title}… created with LearnHarness`), document.fonts.load(nameFont, "LearnHarness")]);
 
   const canvas = document.createElement("canvas");
   canvas.width = at(width) + 2 * at(SIDE); canvas.height = at(height) + at(HEADER) + at(FOOTER);

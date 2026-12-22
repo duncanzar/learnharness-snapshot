@@ -108,3 +108,13 @@ ${css.map(href => `<link rel="stylesheet" href="${href}">`).join("")}<link rel="
   window.ready = true;
 </script></body></html>`;
 }
+
+export const TITLES = { Chinese: "分部积分法与微积分基本定理", Japanese: "部分積分の考え方", Korean: "부분적분 이해하기", Russian: "Интегрирование по частям", Greek: "Ολοκλήρωση κατά παράγοντες",
+  Polish: "Całkowanie przez części: ćwiczenia", Vietnamese: "Tích phân từng phần", Arabic: "التكامل بالتجزئة (2)", Hebrew: "אינטגרציה בחלקים 3!", Persian: "انتگرال‌گیری جزء به جزء", Hindi: "खंडशः समाकलन की विधि", Thai: "การหาปริพันธ์ทีละส่วน",
+  Emoji: "🧪 Chemistry 👩‍🔬🇫🇮", Mixed: "Limits, المشتقة, 極限 & π²", Markup: "<b>x & y</b> \"quoted\"" };
+
+/** The same scripts as page content, with a right-to-left area scrolled sideways. */
+export const languages = ({ css, rootClass }) => `<!doctype html><html lang="en" class="dark ${rootClass}"><head><meta charset="utf-8"><link rel="icon" href="data:,">${css.map(href => `<link rel="stylesheet" href="${href}">`).join("")}</head>
+<body class="min-h-dvh antialiased lh-prose" style="padding:24px"><div style="columns:2">${Object.entries(TITLES).filter(([name]) => name !== "Markup").map(([name, text]) => `<p dir="auto" style="margin:0 0 12px"><strong>${text}</strong> ${`${text} `.repeat(6)}</p>`).join("")}</div>
+<div id="rtl" dir="rtl" style="width:420px;overflow-x:auto;white-space:nowrap;border:1px solid var(--border);padding:8px"><p>${`${TITLES.Arabic} `.repeat(14)}</p></div>
+<input dir="auto" value="${TITLES.Hebrew}" style="margin-top:16px;border:1px solid var(--border);padding:6px"><script>document.getElementById("rtl").scrollLeft = -310; document.fonts.ready.then(() => { window.ready = true; });</script></body></html>`;

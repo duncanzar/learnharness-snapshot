@@ -27,10 +27,24 @@ test("timestamps show the date, a 24-hour time and the UTC offset", () => {
   assert.equal(timestamp(date, 330), "Jul 02, 2026 08:13 UTC+5:30");
   assert.equal(timestamp(date, 0), "Jul 02, 2026 08:13 UTC+0");
 });
+const date = new Date(2026, 11, 21, 20, 26), ending = `reated with LearnHarness, ${timestamp(date)}`;
+const title = (line: string) => /^\u2068(.*)\u2069 · c/u.exec(line)?.[1];
 test("long titles are cut, the date never is", () => {
-  const date = new Date(2026, 11, 21, 20, 26), ending = `reated with LearnHarness, ${timestamp(date)}`;
-  assert.equal(caption(" Integrals ", date, () => true), `Integrals · c${ending}`);
+  assert.equal(caption(" Integrals\n ", date, () => true), `\u2068Integrals\u2069 · c${ending}`);
   assert.equal(caption("", date, () => true), `C${ending}`);
-  assert.equal(caption("Integrals by parts", date, text => text.length <= ending.length + 14), `Integrals… · c${ending}`);
+  assert.equal(caption("Integrals by parts", date, text => text.length <= ending.length + 16), `\u2068Integrals…\u2069 · c${ending}`);
   assert.equal(caption("Integrals", date, () => false), `C${ending}`);
+});
+test("cutting never splits an emoji, a flag or a combined letter", () => {
+  for (const whole of ["👩‍🔬", "🇫🇮", "👍🏽", "e\u0301", "नि", "ที่", "각"]) for (let room = 0; room < 24; room++) {
+    const cut = title(caption(whole.repeat(12), date, text => text.length <= ending.length + 5 + room));
+    if (cut) assert.equal(cut.replace("…", "").replaceAll(whole, ""), "", `${whole} at ${room}`);
+  }
+});
+test("titles cannot reorder or break the line", () => {
+  assert.equal(title(caption("\u202eabc\u2069 d\u0000\ud800e", date, () => true)), "abc d e");
+  assert.equal(caption("\u202e\u2069", date, () => true), `C${ending}`);
+  const started = performance.now();
+  caption("長い題名".repeat(20_000), date, text => text.length < 200);
+  assert.ok(performance.now() - started < 1000);
 });

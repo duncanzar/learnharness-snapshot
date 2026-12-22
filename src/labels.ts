@@ -12,17 +12,20 @@ export function timestamp(date: Date, offsetMinutes = -date.getTimezoneOffset())
   return `${MONTHS[date.getMonth()]} ${two(date.getDate())}, ${date.getFullYear()} ${two(date.getHours())}:${two(date.getMinutes())} ${zone}`;
 }
 
+/** Whole characters as readers see them, so an emoji or accented letter is never split. */
+const characters = (text: string): string[] => [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].map(part => part.segment);
+
+/** Drops characters that cannot be drawn or that change the direction of the text after them. */
+const cleanTitle = (title: string): string => title.replace(/[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/gu, " ").replace(/\s+/g, " ").trim();
+
 /** The line above the window. A title too long for it is cut short; the date never is. */
 export function caption(title: string, date: Date, fits: (text: string) => boolean): string {
-  const ending = `created with LearnHarness, ${timestamp(date)}`;
-  const letters = [...title.trim().replace(/\s+/g, " ")];
-  if (!letters.length) return `C${ending.slice(1)}`;
-  const whole = `${letters.join("")} · ${ending}`;
-  if (fits(whole)) return whole;
-  while (letters.length > 1) {
-    letters.pop();
-    const shorter = `${letters.join("").trimEnd()}… · ${ending}`;
-    if (fits(shorter)) return shorter;
-  }
-  return `C${ending.slice(1)}`;
+  const ending = `created with LearnHarness, ${timestamp(date)}`, name = cleanTitle(title);
+  // The invisible marks keep a right-to-left title from reordering the rest of the line.
+  const line = (text: string): string => `\u2068${text}\u2069 · ${ending}`;
+  if (name && fits(line(name))) return line(name);
+  const letters = characters(name), shorten = (count: number): string => line(`${letters.slice(0, count).join("").trimEnd()}…`);
+  let short = 0, long = letters.length;
+  while (long - short > 1) { const middle = (short + long) >> 1; if (fits(shorten(middle))) short = middle; else long = middle; }
+  return short ? shorten(short) : `C${ending.slice(1)}`;
 }

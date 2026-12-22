@@ -4,7 +4,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
-import { MARKS, page as fixture } from "./fixture.mjs";
+import { languages, MARKS, page as fixture, TITLES } from "./fixture.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const app = path.join(root, ".reference/app-static"), output = path.join(root, "tests/output");
@@ -17,6 +17,7 @@ const types = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/wo
 const server = http.createServer((request, response) => {
   const url = new URL(request.url, "http://localhost").pathname;
   if (url === "/dark" || url === "/light") { response.setHeader("content-type", "text/html"); response.end(fixture({ css, rootClass, theme: url.slice(1) })); return; }
+  if (url === "/languages") { response.setHeader("content-type", "text/html"); response.end(languages({ css, rootClass })); return; }
   if (url === "/blank") { response.setHeader("content-type", "text/html"); response.end("<!doctype html>"); return; }
   if (url === "/picture.svg") { response.setHeader("content-type", "image/svg+xml"); response.end('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><rect width="120" height="40" rx="8" fill="#0ea5e9"/></svg>'); return; }
   const file = path.join(url.startsWith("/dist/") ? root : app, url);
@@ -130,7 +131,7 @@ try {
     check("corners are transparent and shaped like the README's", result.frame.corners.every(alpha => alpha < 8) && offBy <= 0.5 + 1 / ratio, `at most ${offBy.toFixed(1)} px apart`);
     check("thin outline in the theme's border color", result.frame.edges.every(edge => edge === border), border);
     const written = await page.evaluate(() => [...window.written]);
-    check("caption and logo text", written.length === 2 && /^Integrals · created with LearnHarness, [A-Z][a-z]{2} \d\d, \d{4} \d\d:\d\d UTC[+-]\d/.test(written[0]) && /^LearnHarness \[.*lh-cmu/.test(written[1]), written.join(" | "));
+    check("caption and logo text", written.length === 2 && /^\u2068Integrals\u2069 · created with LearnHarness, [A-Z][a-z]{2} \d\d, \d{4} \d\d:\d\d UTC[+-]\d/.test(written[0]) && /^LearnHarness \[.*lh-cmu/.test(written[1]), written.join(" | "));
     check("tooltip is left out", result.tooltip === 0);
     check(bars.length ? "everything but the demo and scrollbars matches Chrome" : "everything outside the demo matches Chrome", result.different < 0.001, `${(result.different * 100).toFixed(3)}% of pixels clearly differ`);
     check("demo is a plain box with a title", result.titled > 100 && result.titled < 20_000, `${result.titled} title pixels`);
@@ -141,6 +142,40 @@ try {
     }
     await page.close();
   }
+
+  console.log("\n== other languages");
+  const world = await open(plain, 2), strips = [];
+  for (const [name, title] of [...Object.entries(TITLES), ["Very long", Object.values(TITLES).join(" ")]]) {
+    const result = await world.evaluate(async title => {
+      written.clear(); document.querySelector(".lh-snapshot-message")?.remove();
+      host.actions.get("take").run({ surface: "session", view: { title } });
+      while (!document.querySelector(".lh-snapshot-message")) await new Promise(resolve => setTimeout(resolve, 20));
+      const [item] = await navigator.clipboard.read(), image = await createImageBitmap(await item.getType("image/png")), canvas = document.createElement("canvas");
+      canvas.width = image.width; canvas.height = 68; const context = canvas.getContext("2d"); context.drawImage(image, 0, 0);
+      const line = [...written].find(text => text.includes("reated with LearnHarness, ")), font = line.slice(line.lastIndexOf(" [") + 2, -1), text = line.slice(0, line.lastIndexOf(" ["));
+      context.font = font; const drawn = context.measureText(text).width;
+      // The page lays the same text out itself; a wrong or missing font would give another width.
+      const span = document.createElement("span"); span.style.cssText = `position:fixed;left:0;top:0;white-space:pre;font:${font}`; span.textContent = text; document.body.append(span); const expected = span.getBoundingClientRect().width; span.remove();
+      return { message: document.querySelector(".lh-snapshot-message").firstChild.textContent, text, drawn, expected, room: image.width - 56, fonts: document.fonts.check(font, title), strip: canvas.toDataURL() };
+    }, title);
+    strips.push(result.strip);
+    check(name, result.message === "Copied" && result.fonts && result.drawn <= result.room && Math.abs(result.drawn - result.expected) < 2 && /, [A-Z][a-z]{2} \d\d, \d{4} \d\d:\d\d UTC[+-]\d/.test(result.text) && (name === "Very long" ? result.text.includes("…") : result.text.includes(title)), `${Math.round(result.drawn)} px wide, page says ${Math.round(result.expected)}`);
+  }
+  await world.setContent(`<body style="margin:0;background:#000">${strips.map(strip => `<img src="${strip}" style="display:block;width:1440px;margin-bottom:4px">`).join("")}`);
+  await world.screenshot({ path: path.join(output, "titles.png"), clip: { x: 0, y: 0, width: 1000, height: strips.length * 38 } });
+  await world.goto(`${origin}/languages`); await world.waitForFunction("window.ready === true"); await world.bringToFront();
+  const spoken = `data:image/png;base64,${await world.screenshot({ encoding: "base64" })}`;
+  const copy = await world.evaluate(async () => {
+    const { activate } = await import("/dist/main.js"); let action;
+    activate({ signal: new AbortController().signal, cleanup() {}, placeAction() {}, registerAction(value) { action = value; }, ui: { mountButton() {} } });
+    action.run({ surface: "app" }); while (!document.querySelector(".lh-snapshot-message")) await new Promise(resolve => setTimeout(resolve, 20));
+    const [item] = await navigator.clipboard.read(), blob = await item.getType("image/png"); return new Promise(resolve => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob); });
+  });
+  await world.goto(`${origin}/blank`);
+  const nowhere = { x: -9, y: -9, width: 0, height: 0 }, page2 = await analyze(world, spoken, copy, 2, {}, nowhere, []);
+  for (const [name, url] of [["chrome", spoken], ["snapshot", copy], ["diff", page2.diff]]) fs.writeFileSync(path.join(output, `languages-${name}.png`), Buffer.from(url.split(",")[1], "base64"));
+  check("a page of all these languages matches Chrome", page2.different < 0.001, `${(page2.different * 100).toFixed(3)}% of pixels clearly differ`);
+  await world.close();
 
   console.log("\n== shortcut, messages and cleanup");
   let page = await open(plain, 2);
