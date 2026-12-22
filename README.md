@@ -14,11 +14,13 @@ Needs LearnHarness 0.9.3 or later. Tested in Chrome; Safari and Firefox are unte
 
 ## Screenshots
 
-Taken with the plugin on a sample lesson, in LearnHarness's default dark theme and its Ivory theme.
+Taken with the plugin in LearnHarness 0.9.3, using made-up lessons.
 
-![A dark LearnHarness lesson in a rounded frame, with the title, date and time above and the LearnHarness logo below](docs/snapshot-dark.png)
+![A LearnHarness lesson in a rounded frame, with the title, date and time above and the LearnHarness logo below](docs/snapshot-dark.png)
 
-![The same lesson in a light theme](docs/snapshot-light.png)
+![The same lesson in the Ivory theme](docs/snapshot-light.png)
+
+![A snapshot with the lesson plan open](docs/snapshot-plan.png)
 
 ## Build
 
