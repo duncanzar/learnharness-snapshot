@@ -4,7 +4,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
-import { languages, MARKS, page as fixture, TITLES } from "./fixture.mjs";
+import { languages, MARKS, page as fixture, STYLES, TITLES } from "./fixture.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const app = path.join(root, ".reference/app-static"), output = path.join(root, "tests/output");
@@ -17,6 +17,7 @@ const types = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/wo
 const server = http.createServer((request, response) => {
   const url = new URL(request.url, "http://localhost").pathname;
   if (url === "/dark" || url === "/light") { response.setHeader("content-type", "text/html"); response.end(fixture({ css, rootClass, theme: url.slice(1) })); return; }
+  if (STYLES[url]) { response.setHeader("content-type", "text/css"); response.end(STYLES[url]); return; }
   if (url === "/languages") { response.setHeader("content-type", "text/html"); response.end(languages({ css, rootClass })); return; }
   if (url === "/blank") { response.setHeader("content-type", "text/html"); response.end("<!doctype html>"); return; }
   if (url === "/picture.svg") { response.setHeader("content-type", "image/svg+xml"); response.end('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><rect width="120" height="40" rx="8" fill="#0ea5e9"/></svg>'); return; }

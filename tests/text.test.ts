@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { xmlText } from "../src/capture.ts";
-import { cssUrls, resolveMedia } from "../src/css.ts";
+import { cssUrls, resolveMedia, withoutImports } from "../src/css.ts";
 import { caption, fileName, timestamp } from "../src/labels.ts";
 
 test("file names use local time and two digits", () => {
@@ -47,4 +47,9 @@ test("titles cannot reorder or break the line", () => {
   const started = performance.now();
   caption("長い題名".repeat(20_000), date, text => text.length < 200);
   assert.ok(performance.now() - started < 1000);
+});
+test("import lines are dropped, even with semicolons in the address", () => {
+  const css = `@import url("a.css");@import 'b.css' screen;@import url(https://x.test/css?family=A:wght@400;700&b) layer(c);.keep{color:red}`;
+  assert.equal(withoutImports(css), ".keep{color:red}");
+  assert.equal(withoutImports(".a{color:red}"), ".a{color:red}");
 });

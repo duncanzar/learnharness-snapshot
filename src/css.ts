@@ -54,7 +54,7 @@ export async function inlineUrls(css: string, base: string, signal: AbortSignal)
   if (!tokens.length) return css;
   const loaded = await Promise.all(tokens.map(token => {
     const url = new URL(token.url, base).href;
-    return remember(url, () => dataUrl(url, signal)).catch(() => undefined);
+    return remember(`data ${url}`, () => dataUrl(url, signal)).catch(() => undefined);
   }));
   let result = "", offset = 0;
   tokens.forEach((token, index) => {
@@ -71,6 +71,10 @@ export function resolveMedia(css: string, matches: (query: string) => boolean): 
     query => matches(query) ? "(min-width:0px)" : "(max-width:0px)");
 }
 
+/** Imported stylesheets are collected on their own, so their import lines are dropped. */
+export const withoutImports = (css: string): string =>
+  css.replace(/@import\s+(?:url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)|"[^"]*"|'[^']*')[^;{}]*;/gi, "");
+
 interface Sheet { css: string; base: string }
 const rulesText = (sheet: CSSStyleSheet): string => { try { return [...sheet.cssRules].map(rule => rule.cssText).join("\n"); } catch { return ""; } };
 
@@ -83,8 +87,9 @@ async function sources(sheet: CSSStyleSheet, page: Document, signal: AbortSignal
   } catch { /* A stylesheet from another site hides its rules. */ }
   const href = sheet.href;
   let css = href
-    ? await remember(href, () => request(href, signal).then(response => response.text())).catch(() => { signal.throwIfAborted(); return rulesText(sheet); })
+    ? await remember(`text ${href}`, () => request(href, signal).then(response => response.text())).catch(() => { signal.throwIfAborted(); return rulesText(sheet); })
     : sheet.ownerNode?.textContent?.trim() || rulesText(sheet);
+  css = withoutImports(css);
   if (sheet.media.mediaText) css = `@media ${sheet.media.mediaText} {\n${css}\n}`;
   return [...imported, { css, base: href ?? page.baseURI }];
 }
@@ -103,8 +108,9 @@ function describeFace(block: string): { family: string; key: string; source: str
     key: faceKey(read("font-family"), read("font-style"), read("font-weight"), read("unicode-range")) };
 }
 
-/** Embeds only fonts the page has already loaded; nothing on screen uses the others. */
-export async function pageCss(page: Document, signal: AbortSignal): Promise<string> {
+/** Returns each stylesheet on its own, so that a mistake in one cannot spill into the next.
+ * Embeds only fonts the page has already loaded; nothing on screen uses the others. */
+export async function pageCss(page: Document, signal: AbortSignal): Promise<string[]> {
   await page.fonts.ready;
   const sheets = (await Promise.all([...page.styleSheets, ...page.adoptedStyleSheets].map(sheet => sources(sheet, page, signal)))).flat();
   const blocks = new Map<string, ReturnType<typeof describeFace>>();
@@ -129,10 +135,10 @@ export async function pageCss(page: Document, signal: AbortSignal): Promise<stri
       fonts.push(source);
       return block.replace(/src\s*:\s*[^;}]*/i, () => `src:${face.source.slice(0, first.start)}${source}`);
     }));
-    return `${rest}\n${faces.join("\n")}`;
+    return [faces.join("\n"), rest];
   }));
   // An image starts drawing before its fonts are ready unless the page has already decoded them.
   await Promise.allSettled(fonts.map(source => new FontFace("lh-snapshot-font", source).load()));
   signal.throwIfAborted();
-  return parts.join("\n");
+  return parts.flat().filter(part => part.trim());
 }

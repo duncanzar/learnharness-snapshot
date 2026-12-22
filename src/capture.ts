@@ -23,7 +23,7 @@ async function loadImages(clone: PageClone, signal: AbortSignal): Promise<void> 
 }
 
 /** The page's :root rules now apply to the svg element, so it repeats the root's attributes. */
-function buildSvg(clone: PageClone, css: string): string {
+function buildSvg(clone: PageClone, css: readonly string[]): string {
   const { html, width, height } = clone;
   const svg = clone.document.createElementNS(SVG, "svg");
   for (const { name, value } of html.attributes) svg.setAttribute(name, value);
@@ -31,10 +31,10 @@ function buildSvg(clone: PageClone, css: string): string {
     "max-width": "none", "max-height": "none", margin: "0", padding: "0", "font-size": getComputedStyle(document.documentElement).fontSize };
   for (const name in size) svg.style.setProperty(name, size[name]!, "important");
   svg.setAttribute("width", String(width)); svg.setAttribute("height", String(height));
-  const style = clone.document.createElementNS(SVG, "style"); style.textContent = `${css}\n${STILL}`;
+  const styles = [...css, STILL].map(text => { const style = clone.document.createElementNS(SVG, "style"); style.textContent = text; return style; });
   const content = clone.document.createElementNS(SVG, "foreignObject");
   content.setAttribute("width", String(width)); content.setAttribute("height", String(height));
-  content.append(html); svg.append(style, content);
+  content.append(html); svg.append(...styles, content);
   return xmlText(new XMLSerializer().serializeToString(svg));
 }
 

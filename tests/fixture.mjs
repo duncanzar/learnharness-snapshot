@@ -29,8 +29,10 @@ const LIGHT = "color-scheme:light;--background:#fbfaf7;--foreground:#22201c;--ca
 export function page({ css, rootClass, theme, rows = 320 }) {
   return `<!doctype html><html lang="en" class="${theme} ${rootClass}"${theme === "light" ? ` style="${LIGHT}"` : ""}><head><meta charset="utf-8"><title>Fixture</title><link rel="icon" href="data:,">
 ${css.map(href => `<link rel="stylesheet" href="${href}">`).join("")}<link rel="stylesheet" href="/dist/styles.css">
+<link rel="stylesheet" href="/importing.css"><link rel="stylesheet" href="/unclosed.css"><link rel="stylesheet" href="/late.css">
 <style>
   @keyframes appear { from { opacity: 0 } to { opacity: 1 } }
+  .fades-in { animation: appear 120ms ease-out }
   .slow-appear { animation: appear 100s linear -50s both paused }
 </style></head>
 <body class="min-h-dvh antialiased"><div data-page-frame="" data-session-surface="" class="flex h-dvh min-w-0">
@@ -51,7 +53,7 @@ ${css.map(href => `<link rel="stylesheet" href="${href}">`).join("")}<link rel="
       ${Array.from({ length: 12 }, (_, index) => row(rows + index, rows + 12)).join("\n")}
     </div>
     <div style="position:absolute;top:0;left:4px" id="anchored">${mark("anchored")}</div>
-    <div class="sticky bottom-0" style="margin-top:auto;flex:none;padding:12px 40px;background:var(--background)"><div style="border:1px solid var(--border);border-radius:12px;padding:10px;background:var(--card)">
+    <div class="sticky bottom-0" style="margin-top:auto;flex:none;padding:12px 40px;background:var(--background)"><div class="fades-in late" style="border:1px solid var(--border);border-radius:12px;background:var(--card)">
       <textarea id="draft" style="width:100%;height:58px;resize:none;background:transparent">${Array.from({ length: 12 }, (_, i) => `Draft line ${i}`).join("\n")}</textarea>${mark("dock")} Reply</div></div>
   </div></div>
 </main>
@@ -118,3 +120,7 @@ export const languages = ({ css, rootClass }) => `<!doctype html><html lang="en"
 <body class="min-h-dvh antialiased lh-prose" style="padding:24px"><div style="columns:2">${Object.entries(TITLES).filter(([name]) => name !== "Markup").map(([name, text]) => `<p dir="auto" style="margin:0 0 12px"><strong>${text}</strong> ${`${text} `.repeat(6)}</p>`).join("")}</div>
 <div id="rtl" dir="rtl" style="width:420px;overflow-x:auto;white-space:nowrap;border:1px solid var(--border);padding:8px"><p>${`${TITLES.Arabic} `.repeat(14)}</p></div>
 <input dir="auto" value="${TITLES.Hebrew}" style="margin-top:16px;border:1px solid var(--border);padding:6px"><script>document.getElementById("rtl").scrollLeft = -310; document.fonts.ready.then(() => { window.ready = true; });</script></body></html>`;
+
+/** Stylesheets like the ones plugins add. */
+export const STYLES = { "/importing.css": `@import url("imported.css");\n.importing { color: inherit }`, "/imported.css": `@font-face { font-family: never-used; src: url('missing.ttf'); }\n.imported { color: inherit }`,
+  "/unclosed.css": ".unclosed { color: red", "/late.css": ".late { padding: 10px }" };
