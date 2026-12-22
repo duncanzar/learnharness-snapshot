@@ -4,12 +4,21 @@ A [LearnHarness](https://github.com/amosblomqvist/learnharness) plugin that copi
 
 - Click the camera in a session's top bar, or press ⌘⇧S / Ctrl+Shift+S on any page.
 - The picture is framed: the session title, date and time above, the LearnHarness logo below, and rounded corners.
+- Titles work in any language, including right-to-left ones. Very long titles are shortened.
 - A tiny tick plays as it is taken.
 - **Download** in the message saves the same picture as a PNG.
 - Interactive demos cannot be read by the page, so they appear as a box with their title.
 - Nothing is uploaded. The picture goes to your clipboard, or to a file if you download it.
 
 Needs LearnHarness 0.9.3 or later. Tested in Chrome; Safari and Firefox are untested.
+
+## Screenshots
+
+Taken with the plugin on a sample lesson, in LearnHarness's default dark theme and its Ivory theme.
+
+![A dark LearnHarness lesson in a rounded frame, with the title, date and time above and the LearnHarness logo below](docs/snapshot-dark.png)
+
+![The same lesson in a light theme](docs/snapshot-light.png)
 
 ## Build
 
